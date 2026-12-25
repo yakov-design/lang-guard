@@ -15,7 +15,7 @@ CoordMode("Mouse", "Screen")
 ; ============================================================
 
 ; ---------- config ----------
-VERSION := "1.3.3"
+VERSION := "1.4.0"
 ;@Ahk2Exe-SetVersion %A_PriorLine~U)^(.+"){1}(.+)".*$~$2%
 ;@Ahk2Exe-SetProductName Lang-Guard
 ;@Ahk2Exe-SetDescription Lang-Guard - Hebrew/English wrong-layout typing fixer
@@ -30,6 +30,26 @@ OnError(LogError)
 LogError(e, mode) {
     try FileAppend(A_Now "  " e.Message " @ " e.File ":" e.Line "`n", A_ScriptDir "\error.log")
     return 1
+}
+
+; ---------- start with Windows (script) ----------
+; The compiled exe is blocked on Yakov's PC, so the old Startup shortcut (to LangGuard.exe) never
+; started anything. Run as a script, Lang-Guard points that shortcut at AutoHotkey + this script.
+EnsureStartup()
+EnsureStartup() {
+    if A_IsCompiled
+        return
+    lnk := A_Startup "\Lang-Guard.lnk"
+    target := "", args := ""
+    try FileGetShortcut(lnk, &target,, &args)
+    if (target = A_AhkPath && InStr(args, A_ScriptFullPath))
+        return
+    try {
+        FileCreateShortcut(A_AhkPath, lnk, A_ScriptDir, '"' A_ScriptFullPath '"', "Lang-Guard HE/EN wrong-layout detector")
+        Note("Startup shortcut now starts " A_ScriptFullPath " with AutoHotkey (was: " (target = "" ? "none" : target) ")")
+    } catch as e {
+        Note("couldn't set the Startup shortcut: " e.Message)
+    }
 }
 
 ; ---------- first-run self-install (lets people just download the exe from GitHub) ----------
@@ -108,12 +128,69 @@ ToggleSound(*) {
 }
 
 ; ---------- keyboard hook ----------
-ih := InputHook("V")
+; L0 = no length limit. Without it the hook ends by itself after 1023 typed characters, and
+; Lang-Guard went quiet after a while of typing (found Dec 2026). OnEnd + a timer bring it back
+; whatever else stops it.
+ih := InputHook("V L0")
 ih.OnChar := CharTyped
 ih.KeyOpt("{Backspace}{Enter}{NumpadEnter}{Tab}{Escape}{Left}{Right}{Up}{Down}{Home}{End}{Delete}{PgUp}{PgDn}", "N")
 ih.KeyOpt("{vk41}{vk56}{vk58}{vk59}{vk5A}", "N")   ; A V X Y Z - only to notice Ctrl+A / paste / cut / redo / undo
 ih.OnKeyDown := KeyPressed
+ih.OnEnd := HookEnded
 ih.Start()
+Note("started v" VERSION " (" (A_IsCompiled ? "exe" : "AutoHotkey script") ")")
+SetTimer(RestartHook, 10000)      ; check every 10 s that typing is still being watched
+refreshing := false
+
+HookEnded(ihk) {
+    global refreshing
+    if !refreshing
+        Note("typing watch stopped (" ihk.EndReason "), starting it again")
+    SetTimer(RestartHook, -500)
+}
+
+RestartHook(*) {
+    global ih
+    try {
+        if !ih.InProgress
+            ih.Start()
+    } catch as e {
+        Note("couldn't restart the typing watch: " e.Message)
+    }
+}
+
+; After sleep or unlocking the PC, Windows can drop a program's keyboard watch without telling it.
+; Put it back fresh each time.
+OnMessage(0x218, PowerChanged)                ; WM_POWERBROADCAST
+OnMessage(0x2B1, SessionChanged)              ; WM_WTSSESSION_CHANGE
+try DllCall("Wtsapi32\WTSRegisterSessionNotification", "Ptr", A_ScriptHwnd, "UInt", 0)
+
+PowerChanged(wParam, lParam, msg, hwnd) {
+    if (wParam = 7 || wParam = 18)            ; resumed from sleep
+        SetTimer(RefreshHooks, -3000)
+}
+
+SessionChanged(wParam, lParam, msg, hwnd) {
+    if (wParam = 2 || wParam = 8)             ; console reconnected / PC unlocked
+        SetTimer(RefreshHooks, -2000)
+}
+
+RefreshHooks(*) {
+    global ih, refreshing
+    Note("back from sleep or lock: refreshing the keyboard watch")
+    refreshing := true
+    try ih.Stop()
+    try InstallKeybdHook(true, true)          ; uninstall + reinstall Windows' keyboard hook
+    try InstallMouseHook(true, true)
+    ResetState()
+    try ih.Start()
+    refreshing := false
+}
+
+; One line per start / restart in lang-guard.log next to the script, so the next problem shows why.
+Note(text) {
+    try FileAppend(FormatTime(, "yyyy-MM-dd HH:mm:ss") "  " text "`n", A_ScriptDir "\lang-guard.log", "UTF-8")
+}
 
 CharTyped(ih, ch) {
     global buf, paused
