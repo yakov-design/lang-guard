@@ -1,7 +1,7 @@
 # Lang-Guard — HE/EN Wrong-Layout Typing Detector — PROJECT WIREFRAME
 
 > **Single source of truth.** Read this at the start of every session. Update it at the end of every slice.
-> Last updated: 2026-10-19 (Slice 1, day-one plumbing). Slice numbers are PERMANENT (done slices keep theirs).
+> Last updated: 2026-12-25 (Slice 2). Slice numbers are PERMANENT (done slices keep theirs).
 
 ## Overview
 Catches typing in the wrong keyboard language (`akuo kfuko` instead of `שלום לכולם`). A gold bubble
@@ -27,6 +27,12 @@ keyboard language. F10 also works any time without a bubble. Esc/clicking dismis
 - **What's new:** `run_tests.py` finds every `test_*.py` by itself; GitHub runs it on every PR. After each merge, every open PR gets the default branch merged in (a real conflict gets a comment instead). The notes files (this wireframe, HANDOFF.md, DEPLOY-LEDGER.md) keep both sides on a merge. `CLAUDE.md` holds these mechanics.
 - **How to use:** `python run_tests.py` locally; nothing else changes on the PC.
 - **Tested:** `python run_tests.py` passes (the PR updater's own check runs on a throwaway repo).
+
+### Slice 2 — A fix never deletes correct text (v1.3.3, script only, not published) ✅ 2026-12-25
+- **What it fixes:** after you used Backspace across a space, or pressed F10 / the bubble button while still typing the next word, the fix deleted the wrong number of characters and ate correct text. Now it removes exactly the garbled words.
+- **Also:** Ctrl+Backspace, paste, cut, undo, redo and select-all make it forget the words typed so far (it can't follow those), and Esc on a bubble counts as Dismiss, as the bubble says (that word won't nag again this session).
+- **How to use:** nothing new. On this PC: pull, then tray icon > Reload Script. Other PCs keep v1.3.1 until `Publish-Update.ps1` is run (not run here).
+- **Tested:** new `test_langguard_script.py` checks the script's structure (brackets, Hebrew letters, version). **Not run:** AutoHotkey needs Windows, so the typing itself is tested on the PC.
 
 - **v1.0–1.2 (2026-07-14)** — detection both directions (dictionary-based), bubble + F10 fix, multi-word
   burst fixing, layout switch, typo filters (impossible-Hebrew shapes, 1-letter-off English words),
