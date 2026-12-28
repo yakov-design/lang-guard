@@ -27,7 +27,12 @@ BUBBLE_MS := 8000     ; bubble auto-hide
 
 OnError(LogError)
 LogError(e, mode) {
+    static lastTip := 0
     try FileAppend(A_Now "  " e.Message " @ " e.File ":" e.Line "`n", A_ScriptDir "\error.log")
+    if A_TickCount - lastTip > 600000 || !lastTip {     ; say so on screen, at most every 10 minutes
+        lastTip := A_TickCount
+        try TrayTip("Lang-Guard", "Lang-Guard hit a problem. Details are in error.log, next to LangGuard.ahk.")
+    }
     return 1
 }
 
@@ -40,7 +45,10 @@ EnsureStartup() {
         return
     lnk := A_Startup "\Lang-Guard.lnk"
     target := "", args := ""
-    try FileGetShortcut(lnk, &target,, &args)
+    try {                      ; no shortcut yet = an error here, and t / a stay without a value
+        FileGetShortcut(lnk, &t,, &a)
+        target := t, args := a
+    }
     if (target = A_AhkPath && InStr(args, A_ScriptFullPath))
         return
     try {
