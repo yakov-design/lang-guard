@@ -15,7 +15,7 @@ CoordMode("Mouse", "Screen")
 ; ============================================================
 
 ; ---------- config ----------
-VERSION := "1.3.2"
+VERSION := "1.3.3"
 ;@Ahk2Exe-SetVersion %A_PriorLine~U)^(.+"){1}(.+)".*$~$2%
 ;@Ahk2Exe-SetProductName Lang-Guard
 ;@Ahk2Exe-SetDescription Lang-Guard - Hebrew/English wrong-layout typing fixer
@@ -111,6 +111,7 @@ ToggleSound(*) {
 ih := InputHook("V")
 ih.OnChar := CharTyped
 ih.KeyOpt("{Backspace}{Enter}{NumpadEnter}{Tab}{Escape}{Left}{Right}{Up}{Down}{Home}{End}{Delete}{PgUp}{PgDn}", "N")
+ih.KeyOpt("{vk41}{vk56}{vk58}{vk59}{vk5A}", "N")   ; A V X Y Z - only to notice Ctrl+A / paste / cut / redo / undo
 ih.OnKeyDown := KeyPressed
 ih.Start()
 
@@ -128,11 +129,42 @@ CharTyped(ih, ch) {
 }
 
 KeyPressed(ih, vk, sc) {
-    global buf
+    global buf, wordRun, pending
+    if (vk = 0x41 || vk = 0x56 || vk = 0x58 || vk = 0x59 || vk = 0x5A) {
+        ; a plain letter is handled by CharTyped. With Ctrl it is select-all / paste / cut / redo /
+        ; undo: the text changed in a way we can't follow, so forget the words typed so far.
+        if GetKeyState("Ctrl")
+            ResetState()
+        return
+    }
     key := GetKeyName(Format("vk{:X}", vk))
     switch key {
         case "Backspace":
-            buf := SubStr(buf, 1, -1)
+            if GetKeyState("Ctrl") {       ; Ctrl+Backspace deletes a whole word - can't follow it
+                ResetState()
+                return
+            }
+            if buf != "" {
+                buf := SubStr(buf, 1, -1)
+                return
+            }
+            ; Nothing left in the current word, so this Backspace deleted into what was typed
+            ; before it. Keep the count exact: a later fix backspaces exactly what is on screen
+            ; (it used to count the deleted characters too and eat correct text before the words).
+            if !wordRun.Length
+                return
+            HideBubble()
+            last := wordRun[wordRun.Length]
+            if last.pad > 0
+                last.pad -= 1              ; one of the extra spaces
+            else {
+                wordRun.Pop()              ; the previous word is being typed again
+                buf := last.hadSpace ? last.typed : SubStr(last.typed, 1, -1)
+            }
+        case "Escape":
+            if IsObject(pending)
+                DismissBubble()            ; Esc = Dismiss: don't nag about this word again this session
+            ResetState()
         case "Enter", "NumpadEnter", "Tab":
             ResetState()   ; text likely submitted / caret moved - can't fix across it
         default:           ; arrows / Home / End / Delete / Escape - caret moved
@@ -403,14 +435,26 @@ HideBubble(*) {
 
 ; ---------- fixing ----------
 ApplyFix() {
-    global pending, wordRun
+    global pending, wordRun, buf
     if !IsObject(pending)
         return
     dir := pending.dir
     HideBubble()
+    ; A word still being typed (no space yet) sits on screen after the words to fix. Count it too:
+    ; it used to be left out, so the fix deleted the wrong characters.
+    tail := ""
+    if buf != "" {
+        if ConvertFor(dir, buf) = ""
+            tail := buf                ; can't be converted: it is put back exactly as typed
+        else
+            wordRun.Push({typed: buf, hadSpace: false, pad: 0})
+        buf := ""
+    }
     fix := BuildFix(dir)
-    if !fix.Length
+    if !fix.Length {
+        buf := tail
         return
+    }
     n := 0
     text := ""
     for j, fw in fix {
@@ -426,6 +470,9 @@ ApplyFix() {
         n += 1 + last.rec.pad
         text .= Spaces(1 + last.rec.pad)
     }
+    n += StrLen(tail)
+    text .= tail
+    wordRun := []      ; forget the words before sending, so our own Backspaces can't be counted against them
     Send("{BS " n "}")
     SendText(text)
     SwitchLayout(dir = "he" ? "0000040d" : "00000409")
