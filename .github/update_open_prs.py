@@ -155,12 +155,12 @@ def main(argv):
                         failed += 1
                     continue
                 print(f"#{n} {head}: merged {base} in and pushed")
-                if dispatch:
+                for wf in filter(None, (w.strip() for w in dispatch.split(","))):   # one or several
                     try:
-                        gh.dispatch(dispatch, head)
-                        print(f"#{n} {head}: started {dispatch}")
+                        gh.dispatch(wf, head)
+                        print(f"#{n} {head}: started {wf}")
                     except urllib.error.HTTPError as e:
-                        print(f"#{n} {head}: could not start {dispatch}: {e}")
+                        print(f"#{n} {head}: could not start {wf}: {e}")
         except Exception as e:
             print(f"#{n} {head}: {e}")
             failed += 1

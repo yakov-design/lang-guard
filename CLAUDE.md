@@ -13,4 +13,4 @@ main into every open PR and starts its tests. So pull your own branch before you
 Tests: `python run_tests.py` finds every `test_*.py` itself (top folder and one folder down), and
 `.github/workflows/tests.yml` just runs it, so a new check edits neither. A check that needs
 Yakov's real data (files or databases that only exist on his PC) carries the line
-`# runner: needs-real-data` and runs only with `--real`. The AutoHotkey script (LangGuard.ahk) can't run on GitHub: `test_langguard_script.py` only checks its structure (brackets, Hebrew letters, version); the typing itself is tested by running it on the PC.
+`# runner: needs-real-data` and runs only with `--real`. The AutoHotkey script runs for real only on Windows: `.github/workflows/ahk-tests.yml` loads it in AutoHotkey, runs `tests/selftest.ahk` (the rules in `LangGuardCore.ahk` against `tests/cases.tsv`) and `tests/e2e.ahk` (real typing into a test box). `tests/detection_model.py` is a Python copy of the rules: change a rule in both, then `python tests/make_cases.py`.
