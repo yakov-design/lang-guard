@@ -34,7 +34,7 @@ jobs:
       - name: Merge main into every open PR aimed at it
         env:
           GITHUB_TOKEN: ${{ github.token }}
-          DISPATCH_WORKFLOW: ${{ secrets.PR_UPDATE_TOKEN == '' && 'tests.yml' || '' }}
+          DISPATCH_WORKFLOW: ${{ secrets.PR_UPDATE_TOKEN == '' && 'tests.yml,ahk-tests.yml' || '' }}
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
