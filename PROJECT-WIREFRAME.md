@@ -1,7 +1,7 @@
 # Lang-Guard — HE/EN Wrong-Layout Typing Detector — PROJECT WIREFRAME
 
 > **Single source of truth.** Read this at the start of every session. Update it at the end of every slice.
-> Last updated: 2026-12-25 (Slice 2). Slice numbers are PERMANENT (done slices keep theirs).
+> Last updated: 2026-12-25 (Slice 3). Slice numbers are PERMANENT (done slices keep theirs).
 
 ## Overview
 Catches typing in the wrong keyboard language (`akuo kfuko` instead of `שלום לכולם`). A gold bubble
@@ -27,6 +27,12 @@ keyboard language. F10 also works any time without a bubble. Esc/clicking dismis
 - **What's new:** `run_tests.py` finds every `test_*.py` by itself; GitHub runs it on every PR. After each merge, every open PR gets the default branch merged in (a real conflict gets a comment instead). The notes files (this wireframe, HANDOFF.md, DEPLOY-LEDGER.md) keep both sides on a merge. `CLAUDE.md` holds these mechanics.
 - **How to use:** `python run_tests.py` locally; nothing else changes on the PC.
 - **Tested:** `python run_tests.py` passes (the PR updater's own check runs on a throwaway repo).
+
+### Slice 3 — Lang-Guard keeps working and starts with Windows (v1.4.0, script only, not published) ✅ 2026-12-25
+- **What it fixes:** it went quiet after a while: its typing watch ended by itself after 1023 typed characters (an AutoHotkey default). And it didn't start at login: the Startup shortcut pointed at the exe, which is blocked on this PC.
+- **What's new:** no length limit; if the typing watch ever ends it restarts within 10 s; after sleep or unlocking the PC the keyboard hook is put back fresh. Run as a script, it points the Startup shortcut at AutoHotkey + `LangGuard.ahk`. Starts and restarts go in `lang-guard.log` next to the script.
+- **How to use:** on the PC pull, then start `LangGuard.ahk` once (tray > Reload Script if it is running). From then on it starts by itself at login.
+- **Tested:** `python run_tests.py` (new `test_langguard_keeps_running.py`). AutoHotkey can't run in the sandbox: try it on the PC.
 
 ### Slice 2 — A fix never deletes correct text (v1.3.3, script only, not published) ✅ 2026-12-25
 - **What it fixes:** after you used Backspace across a space, or pressed F10 / the bubble button while still typing the next word, the fix deleted the wrong number of characters and ate correct text. Now it removes exactly the garbled words.

@@ -6,3 +6,4 @@ Share/LangGuard.exe
 # --- Python ---
 __pycache__/
 *.pyc
+lang-guard.log
