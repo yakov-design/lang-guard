@@ -7,3 +7,5 @@ Share/LangGuard.exe
 __pycache__/
 *.pyc
 lang-guard.log
+tests/selftest-result.txt
+tests/e2e-result.txt
