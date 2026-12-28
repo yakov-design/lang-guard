@@ -1,0 +1,55 @@
+name: autohotkey tests
+
+# LangGuard.ahk only runs on Windows, so these run there: the script must load, the rules must
+# answer every line of tests/cases.tsv, and (best effort) real typing into a test box must work.
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  autohotkey:
+    runs-on: windows-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Get AutoHotkey v2
+        shell: pwsh
+        run: |
+          $v = "2.0.19"
+          Invoke-WebRequest "https://github.com/AutoHotkey/AutoHotkey/releases/download/v$v/AutoHotkey_$v.zip" -OutFile "$env:RUNNER_TEMP\ahk.zip"
+          Expand-Archive "$env:RUNNER_TEMP\ahk.zip" -DestinationPath "$env:RUNNER_TEMP\ahk"
+          "AHK=$env:RUNNER_TEMP\ahk\AutoHotkey64.exe" >> $env:GITHUB_ENV
+
+      - name: LangGuard.ahk loads (no syntax error)
+        shell: pwsh
+        timeout-minutes: 2
+        run: |
+          $p = Start-Process $env:AHK -ArgumentList '/ErrorStdOut','/validate','LangGuard.ahk' -Wait -PassThru -RedirectStandardError validate-err.txt -RedirectStandardOutput validate-out.txt
+          Get-Content validate-err.txt, validate-out.txt
+          if ($p.ExitCode -ne 0) { exit 1 }
+
+      - name: The rules answer every case (tests/selftest.ahk)
+        shell: pwsh
+        timeout-minutes: 5
+        run: |
+          $p = Start-Process $env:AHK -ArgumentList '/ErrorStdOut','tests\selftest.ahk' -Wait -PassThru -RedirectStandardError selftest-err.txt -RedirectStandardOutput selftest-out.txt
+          Get-Content selftest-err.txt
+          if (Test-Path tests\selftest-result.txt) { Get-Content tests\selftest-result.txt -Encoding UTF8 }
+          if ($p.ExitCode -ne 0) { exit 1 }
+
+      - name: Real typing into a test box (tests/e2e.ahk)
+        shell: pwsh
+        timeout-minutes: 5
+        run: |
+          $p = Start-Process $env:AHK -ArgumentList '/ErrorStdOut','tests\e2e.ahk' -Wait -PassThru -RedirectStandardError e2e-err.txt -RedirectStandardOutput e2e-out.txt
+          Get-Content e2e-err.txt
+          if (Test-Path tests\e2e-result.txt) { Get-Content tests\e2e-result.txt -Encoding UTF8 }
+          if (Test-Path lang-guard.log) { Get-Content lang-guard.log -Encoding UTF8 }
+          if (Test-Path error.log) { Get-Content error.log }
+          if ($p.ExitCode -ne 0) { exit 1 }

@@ -14,6 +14,7 @@ def check(name, ok):
 m = re.search(r'^ih := InputHook\("([^"]*)"\)', src, re.M)
 opts = m.group(1).split() if m else []
 check("the typing hook has no 1023-character limit (L0)", "L0" in opts)
+check("the typing hook ignores Lang-Guard's own retyping (I1)", "I1" in opts)
 check("the typing hook is restarted when it ends", re.search(r"^ih\.OnEnd := HookEnded", src, re.M) is not None)
 check("a timer re-checks the typing hook", "SetTimer(RestartHook, 10000)" in src and "!ih.InProgress" in src)
 check("hooks are refreshed after sleep (WM_POWERBROADCAST)", "OnMessage(0x218, PowerChanged)" in src)
